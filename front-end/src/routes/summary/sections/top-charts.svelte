@@ -15,7 +15,6 @@
 			<p class="text-sm text-white/40 mt-2 mb-2">Artists</p>
 			<RankChart rows={stats.top_artists.map(a => ({
 				name: a.artist_name,
-				image: a.artist_image_extralarge ?? a.artist_image_large ?? a.artist_image_medium ?? a.artist_image_small,
 				plays: a.plays
 			}))} />
 		</div>
@@ -29,13 +28,13 @@
 				plays: a.plays
 			}))} />
 		</div>
-		<!-- Top tracks, subname shows the artist name, prefer album image then fall back to artist image -->
+		<!-- Top tracks, subname shows the artist name -->
 		<div>
 			<p class="text-sm text-white/40 mt-2 mb-2">Tracks</p>
 			<RankChart rows={stats.top_tracks.map(t => ({
 				name: t.track_name,
 				subname: t.artist_name,
-				image: t.album_image_extralarge ?? t.album_image_large ?? t.album_image_medium ?? t.album_image_small ?? t.artist_image_extralarge ?? t.artist_image_large ?? t.artist_image_medium ?? t.artist_image_small,
+				image: t.album_image_extralarge ?? t.album_image_large ?? t.album_image_medium ?? t.album_image_small,
 				plays: t.plays
 			}))} />
 		</div>

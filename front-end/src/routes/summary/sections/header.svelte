@@ -13,6 +13,6 @@
 	{#if lastSynced}
 		<p class="text-sm text-white/50">Last synced {lastSynced}</p>
 	{:else}
-		<p class="text-sm text-white/50">Not synced to Last.fm</p>
+		<p class="text-sm text-white/50">Not synced yet</p>
 	{/if}
 </section>

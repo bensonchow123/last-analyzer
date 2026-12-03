@@ -17,11 +17,7 @@
 					track.album_image_extralarge ??
 					track.album_image_large ??
 					track.album_image_medium ??
-					track.album_image_small ??
-					track.artist_image_extralarge ??
-					track.artist_image_large ??
-					track.artist_image_medium ??
-					track.artist_image_small}
+					track.album_image_small}
 				{@const listenedAt = new Date(track.listened_at * 1000)}
 
 				<div class="flex items-center gap-3 bg-[#131311] border border-violet-500/50 rounded-lg p-3">

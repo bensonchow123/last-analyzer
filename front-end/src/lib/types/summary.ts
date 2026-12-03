@@ -1,10 +1,3 @@
-type ImageFields = {
-    artist_image_extralarge: string | null;
-    artist_image_large: string | null;
-    artist_image_medium: string | null;
-    artist_image_small: string | null;
-};
-
 type AlbumImageFields = {
     album_image_extralarge: string | null;
     album_image_large: string | null;
@@ -12,7 +5,7 @@ type AlbumImageFields = {
     album_image_small: string | null;
 };
 
-export type RecentTrack = ImageFields & AlbumImageFields & {
+export type RecentTrack = AlbumImageFields & {
     listened_at: number;
     artist_name: string;
     track_name: string;
@@ -22,7 +15,7 @@ export type RecentTrack = ImageFields & AlbumImageFields & {
     duration_string: string;
 };
 
-export type TopArtist = ImageFields & {
+export type TopArtist = {
     artist_name: string;
     plays: number;
     first_listened_at: number;
@@ -35,7 +28,7 @@ export type TopAlbum = AlbumImageFields & {
     first_listened_at: number;
 };
 
-export type TopTrack = ImageFields & AlbumImageFields & {
+export type TopTrack = AlbumImageFields & {
     artist_name: string;
     track_name: string;
     plays: number;

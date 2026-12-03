@@ -29,7 +29,6 @@
 			{#if discoveries.artists.length > 0}
 				<RankChart rows={discoveries.artists.slice(0, 10).map(a => ({
 					name: a.artist_name,
-					image: a.artist_image_extralarge ?? a.artist_image_large ?? a.artist_image_medium ?? a.artist_image_small,
 					plays: a.plays,
 					sublabel: `Discovered ${timeAgo(a.first_listened_at)}`
 				}))} />
@@ -70,7 +69,7 @@
 				<RankChart rows={discoveries.tracks.slice(0, 10).map(t => ({
 					name: t.track_name,
 					subname: t.artist_name,
-					image: t.album_image_extralarge ?? t.album_image_large ?? t.album_image_medium ?? t.album_image_small ?? t.artist_image_extralarge ?? t.artist_image_large ?? t.artist_image_medium ?? t.artist_image_small,
+					image: t.album_image_extralarge ?? t.album_image_large ?? t.album_image_medium ?? t.album_image_small,
 					plays: t.plays,
 					sublabel: `discovered ${timeAgo(t.first_listened_at)}`
 				}))} />
