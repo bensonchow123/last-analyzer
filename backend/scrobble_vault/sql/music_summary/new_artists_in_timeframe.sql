@@ -32,11 +32,7 @@ SELECT
 		MIN(es.artist_name)
 	) AS artist_name,
 	COUNT(*)::int AS plays,
-	nak.first_listened_at,
-	COALESCE(MAX(a_by_id.image_extralarge), MAX(a_by_name.image_extralarge)) AS artist_image_extralarge,
-	COALESCE(MAX(a_by_id.image_large), MAX(a_by_name.image_large)) AS artist_image_large,
-	COALESCE(MAX(a_by_id.image_medium), MAX(a_by_name.image_medium)) AS artist_image_medium,
-	COALESCE(MAX(a_by_id.image_small), MAX(a_by_name.image_small)) AS artist_image_small
+	nak.first_listened_at
 FROM enriched_scrobbles es
 JOIN new_artist_keys nak
 	ON nak.artist_key = es.artist_key

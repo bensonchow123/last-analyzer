@@ -5,8 +5,6 @@ CREATE TABLE IF NOT EXISTS tracks (
     mbid TEXT,
     url TEXT,
     duration INTEGER,
-    streamable TEXT,
-    streamable_fulltrack TEXT,
     artist_id INTEGER REFERENCES artists(id),
     artist_name TEXT NOT NULL,
     artist_name_norm TEXT NOT NULL,
@@ -23,10 +21,5 @@ CREATE TABLE IF NOT EXISTS tracks (
     album_image_large TEXT,
     album_image_extralarge TEXT,
     toptags JSONB,
-    wiki_published TEXT,
-    wiki_summary TEXT,
-    wiki_content TEXT,
-    user_loved BOOLEAN,
-    user_playcount INTEGER,
     embedding VECTOR(384)
 );

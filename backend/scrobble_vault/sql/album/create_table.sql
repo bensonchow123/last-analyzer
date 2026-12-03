@@ -12,13 +12,6 @@ CREATE TABLE IF NOT EXISTS albums (
     image_medium TEXT,
     image_large TEXT,
     image_extralarge TEXT,
-    listeners INTEGER,
-    playcount INTEGER,
     toptags JSONB,
-    tracks JSONB,
-    wiki_published TEXT,
-    wiki_summary TEXT,
-    wiki_content TEXT,
-    user_playcount INTEGER,
     embedding VECTOR(384)
 );

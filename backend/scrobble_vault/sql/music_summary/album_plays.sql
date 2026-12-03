@@ -8,9 +8,10 @@ SELECT
 	MAX(al.image_medium) AS album_image_medium,
 	MAX(al.image_small) AS album_image_small
 FROM scrobbles s
+LEFT JOIN tracks t
+	ON t.id = s.track_id
 LEFT JOIN albums al
-	ON al.artist_name_norm = LOWER(TRIM(s.artist_name))
-	AND al.album_name_norm = LOWER(TRIM(s.album_name))
+	ON al.id = t.album_id
 WHERE ($1::bigint IS NULL OR s.listened_at >= $1)
   AND COALESCE(s.album_name, '') <> ''
 GROUP BY s.artist_name, s.album_name
