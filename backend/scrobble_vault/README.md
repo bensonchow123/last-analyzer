@@ -6,7 +6,7 @@ This document describes the response for the `GET /music-summary` endpoint.
 ```jsonc
 {
   "generated_at": 0, // unix seconds (UTC), request time
-  "last_synced_at": 0, // unix seconds (UTC) | null when never synced, last sync time with last.fm API
+  "last_synced_at": 0, // unix seconds (UTC) | null when never synced, last sync time with the ListenBrainz API
   "periods": [
     {
       "period": "7d | 30d | 365d | all_time",

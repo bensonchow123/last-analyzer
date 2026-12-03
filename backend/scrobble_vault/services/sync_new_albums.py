@@ -1,70 +1,61 @@
 import logging
 
-import aiohttp
-
-from scrobble_vault.env import env
 from scrobble_vault.db.album import album_exists, insert_album
-from scrobble_vault.services.last_fm import TIMEOUT, fetch_album_info
+from scrobble_vault.db.core import normalize
+from scrobble_vault.services.listenbrainz import cover_art, musicbrainz_url, recording_mbid, top_tags
 
 logger = logging.getLogger(__name__)
 
 
-def normalize(text: str) -> str:
-    """Normalize text for case-insensitive comparison."""
-    return text.strip().lower()
+def _album_row(artist_name: str, album_name: str, meta: dict | None) -> dict:
+    release = (meta or {}).get('release') or {}
+    images = cover_art(release)
+    return {
+        'name': album_name,
+        'mbid': release.get('mbid'),
+        'url': musicbrainz_url('release', release.get('mbid')),
+        'release_date': str(release['year']) if release.get('year') else None,
+        'artist_name': artist_name,
+        'image_small': images['small'],
+        'image_medium': images['medium'],
+        'image_large': images['large'],
+        'image_extralarge': images['extralarge'],
+        'toptags': top_tags(((meta or {}).get('tag') or {}).get('release_group')),
+    }
 
 
-async def sync_new_albums(scrobbles: list):
+async def sync_new_albums(listens: list[dict], metadata: dict[str, dict]):
     """
-    For each unique album in the scrobbles, check if it already exists in the albums table.
-    If not, fetch its info from last.fm and store it.
+    Store every album in the listens that the albums table does not have yet.
+
+    Albums are keyed on the listen's artist and release name, the same pair
+    tracks use to find their album_id.
 
     Args:
-        scrobbles: List of scrobble objects from Last.fm's user.getRecentTracks
+        listens: Listens from ListenBrainz's user listens endpoint
+        metadata: Recording metadata keyed by recording mbid
     """
-    # Extract unique (artist, album) pairs from scrobbles
-    # Use normalized keys to group duplicates, but preserve MBIDs
-    unique_albums: dict[tuple[str, str], str | None] = {}
-    for scrobble in scrobbles:
-        artist_name = scrobble.get('artist', {}).get('#text', '')
-        album_name = scrobble.get('album', {}).get('#text', '')
-        album_mbid = scrobble.get('album', {}).get('mbid') or None
-        if artist_name and album_name:
-            key = (normalize(artist_name), normalize(album_name))
-            if key not in unique_albums:
-                unique_albums[key] = album_mbid
-            elif unique_albums[key] is None and album_mbid is not None:
-                unique_albums[key] = album_mbid
+    # A later listen with metadata replaces an earlier one without, so a resolved listen always supplies the cover art
+    unique_albums: dict[tuple[str, str], tuple[str, str, dict | None]] = {}
+    for listen in listens:
+        track = listen.get('track_metadata', {})
+        artist_name = track.get('artist_name', '')
+        album_name = track.get('release_name') or ''
+        if not artist_name or not album_name:
+            continue
+        key = (normalize(artist_name), normalize(album_name))
+        meta = metadata.get(recording_mbid(listen))
+        if key not in unique_albums or (unique_albums[key][2] is None and meta):
+            unique_albums[key] = (artist_name, album_name, meta)
 
     logger.info(f"Found {len(unique_albums)} unique albums in scrobbles")
 
-    # Filter out albums that already exist in the database
-    new_albums = {}
-    for (artist_name, album_name), mbid in unique_albums.items():
-        if not await album_exists(artist_name, album_name):
-            new_albums[(artist_name, album_name)] = mbid
-
+    new_albums = [entry for entry in unique_albums.values() if not await album_exists(entry[0], entry[1])]
     if not new_albums:
-        logger.info("No new albums to fetch info for")
+        logger.info("No new albums to store")
         return
 
-    logger.info(f"Fetching info for {len(new_albums)} new albums from Last.fm")
-
-    # Fetch and store album info for each new album
-    # Using a single ClientSession for all requests is more efficient
-    async with aiohttp.ClientSession(timeout=TIMEOUT) as session:
-        for (artist_name, album_name), mbid in new_albums.items():
-            album_info = await fetch_album_info(
-                session,
-                artist=artist_name,
-                album=album_name,
-                mbid=mbid,
-                username=env.LAST_FM_USERNAME,
-            )
-
-            if album_info:
-                await insert_album(album_info)
-            else:
-                logger.warning(f"No album info returned for: {artist_name} - {album_name}")
+    for artist_name, album_name, meta in new_albums:
+        await insert_album(_album_row(artist_name, album_name, meta))
 
     logger.info(f"Finished syncing {len(new_albums)} new albums")

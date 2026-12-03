@@ -1,67 +1,49 @@
 import logging
 
-import aiohttp
-
-from scrobble_vault.env import env
 from scrobble_vault.db.artist import artist_exists, insert_artist
-from scrobble_vault.services.last_fm import TIMEOUT, fetch_artist_info
+from scrobble_vault.db.core import normalize
+from scrobble_vault.services.listenbrainz import musicbrainz_url, recording_mbid, single_artist_mbid, top_tags
 
 logger = logging.getLogger(__name__)
 
 
-def normalize(text: str) -> str:
-    """Normalize text for case-insensitive comparison."""
-    return text.strip().lower()
+def _artist_row(name: str, meta: dict | None) -> dict:
+    mbid = single_artist_mbid(meta)
+    return {
+        'name': name,
+        'mbid': mbid,
+        'url': musicbrainz_url('artist', mbid),
+        'tags': top_tags(((meta or {}).get('tag') or {}).get('artist')),
+    }
 
 
-async def sync_new_artists(scrobbles: list):
+async def sync_new_artists(listens: list[dict], metadata: dict[str, dict]):
     """
-    For each unique artist in the scrobbles, check if it already exists in the artists table.
-    If not, fetch its info from last.fm and store it.
+    Store every artist in the listens that the artists table does not have yet.
 
     Args:
-        scrobbles: List of scrobble objects from Last.fm's user.getRecentTracks
+        listens: Listens from ListenBrainz's user listens endpoint
+        metadata: Recording metadata keyed by recording mbid
     """
-    unique_artists: dict[str, dict[str, str | None]] = {}
-    for scrobble in scrobbles:
-        artist_data = scrobble.get('artist', {})
-        artist_name = artist_data.get('#text', '')
-        artist_mbid = artist_data.get('mbid') or None
-        if artist_name:
-            key = normalize(artist_name)
-            if key not in unique_artists:
-                unique_artists[key] = {'name': artist_name, 'mbid': artist_mbid}
-            elif unique_artists[key].get('mbid') is None and artist_mbid is not None:
-                unique_artists[key]['mbid'] = artist_mbid
+    # A later listen with metadata replaces an earlier one without, so a resolved listen always supplies the tags
+    unique_artists: dict[str, tuple[str, dict | None]] = {}
+    for listen in listens:
+        artist_name = listen.get('track_metadata', {}).get('artist_name', '')
+        if not artist_name:
+            continue
+        key = normalize(artist_name)
+        meta = metadata.get(recording_mbid(listen))
+        if key not in unique_artists or (unique_artists[key][1] is None and meta):
+            unique_artists[key] = (artist_name, meta)
 
     logger.info(f"Found {len(unique_artists)} unique artists in scrobbles")
 
-    new_artists: dict[str, dict[str, str | None]] = {}
-    for artist_name_norm, artist_payload in unique_artists.items():
-        artist_name = artist_payload.get('name') or artist_name_norm
-        if not await artist_exists(artist_name):
-            new_artists[artist_name_norm] = artist_payload
-
+    new_artists = [entry for entry in unique_artists.values() if not await artist_exists(entry[0])]
     if not new_artists:
-        logger.info("No new artists to fetch info for")
+        logger.info("No new artists to store")
         return
 
-    logger.info(f"Fetching info for {len(new_artists)} new artists from Last.fm")
-
-    async with aiohttp.ClientSession(timeout=TIMEOUT) as session:
-        for artist_name_norm, artist_payload in new_artists.items():
-            artist_name = artist_payload.get('name') or artist_name_norm
-            mbid = artist_payload.get('mbid')
-            artist_info = await fetch_artist_info(
-                session,
-                artist=artist_name,
-                mbid=mbid,
-                username=env.LAST_FM_USERNAME,
-            )
-
-            if artist_info:
-                await insert_artist(artist_info)
-            else:
-                logger.warning(f"No artist info returned for: {artist_name}")
+    for artist_name, meta in new_artists:
+        await insert_artist(_artist_row(artist_name, meta))
 
     logger.info(f"Finished syncing {len(new_artists)} new artists")

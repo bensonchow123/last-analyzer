@@ -21,7 +21,7 @@ INSERT_ALBUM_SQL = load_sql("album", "insert_album")
 async def init_albums_table():
     """
     Initialize the albums table.
-    Stores album metadata from Last.fm's album.getInfo endpoint.
+    Stores album metadata from ListenBrainz's recording metadata.
     Uses an internal SERIAL id as primary key.
     Unique constraint on normalized (artist_name_norm, album_name_norm) to prevent duplicates.
     """
@@ -48,87 +48,43 @@ async def album_exists(artist_name: str, album_name: str) -> bool:
         raise
 
 
-def _extract_image(images: list, size: str) -> str | None:
-    """Extract an image URL of the given size from the images list."""
-    for img in images:
-        if img.get('size') == size:
-            return img.get('#text') or None
-    return None
-
-
-async def insert_album(album_info: dict):
+async def insert_album(album: dict):
     """
-    Insert an album into the database from an album.getInfo JSON response.
+    Insert an album row built by sync_new_albums.
 
     Args:
-        album_info: The 'album' object from the Last.fm album.getInfo JSON response.
+        album: name and artist_name, plus the optional album columns, a missing key stores NULL.
     """
     try:
-        images = album_info.get('image', [])
-        tags_raw = album_info.get('tags')
-        toptags = tags_raw.get('tag', []) if isinstance(tags_raw, dict) else []
-        wiki_raw = album_info.get('wiki')
-        wiki = wiki_raw if isinstance(wiki_raw, dict) else {}
-        tracks_raw = album_info.get('tracks')
-        tracks = tracks_raw.get('track', []) if isinstance(tracks_raw, dict) else []
-
-        # Parse user-specific fields (present when username param was used)
-        user_playcount_raw = album_info.get('userplaycount')
-        user_playcount = int(user_playcount_raw) if user_playcount_raw is not None else None
-
-        # Parse global stats
-        listeners_raw = album_info.get('listeners')
-        listeners = int(listeners_raw) if listeners_raw is not None else None
-        playcount_raw = album_info.get('playcount')
-        playcount = int(playcount_raw) if playcount_raw is not None else None
-
-        artist_name = album_info.get('artist', '')
-
-        # Generate embedding
-        embedding = await generate_embedding_async(build_album_text({
-            'name': album_info.get('name'),
-            'artist_name': artist_name,
-            'toptags': toptags,
-            'tracks': tracks,
-            'wiki_content': wiki.get('content'),
-            'wiki_summary': wiki.get('summary')
-        }))
+        embedding = await generate_embedding_async(build_album_text(album))
 
         async with core.pool.acquire() as conn:
-            # Resolve the artist foreign key
             artist_row = await conn.fetchrow(
                 GET_ARTIST_ID_BY_NAME_NORM_SQL,
-                normalize(artist_name),
+                normalize(album['artist_name']),
             )
             artist_id = artist_row['id'] if artist_row else None
 
             await conn.execute(
                 INSERT_ALBUM_SQL,
-                album_info.get('name'),
-                normalize(album_info.get('name', '')),
-                album_info.get('mbid') or None,
-                album_info.get('url') or None,
-                album_info.get('releasedate') or None,
+                album['name'],
+                normalize(album['name']),
+                album.get('mbid'),
+                album.get('url'),
+                album.get('release_date'),
                 artist_id,
-                artist_name,
-                normalize(artist_name),
-                _extract_image(images, 'small'),
-                _extract_image(images, 'medium'),
-                _extract_image(images, 'large'),
-                _extract_image(images, 'extralarge'),
-                listeners,
-                playcount,
-                json.dumps(toptags) if toptags else None,
-                json.dumps(tracks) if tracks else None,
-                wiki.get('published') or None,
-                wiki.get('summary') or None,
-                wiki.get('content') or None,
-                user_playcount,
+                album['artist_name'],
+                normalize(album['artist_name']),
+                album.get('image_small'),
+                album.get('image_medium'),
+                album.get('image_large'),
+                album.get('image_extralarge'),
+                json.dumps(album['toptags']) if album.get('toptags') else None,
                 embedding,
             )
-        logger.info(f"Inserted album: {artist_name} - {album_info.get('name')}")
+        logger.info(f"Inserted album: {album['artist_name']} - {album['name']}")
     except asyncpg.UniqueViolationError:
-        logger.debug(f"Album already exists: {album_info.get('artist')} - {album_info.get('name')}")
-    except (OSError, asyncpg.PostgresError) as e:
-        logger.exception(f"Failed to insert album: {album_info.get('artist')} - {album_info.get('name')}")
+        logger.debug(f"Album already exists: {album['artist_name']} - {album['name']}")
+    except (OSError, asyncpg.PostgresError):
+        logger.exception(f"Failed to insert album: {album['artist_name']} - {album['name']}")
         raise

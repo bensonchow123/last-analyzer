@@ -1,4 +1,3 @@
-import time
 import logging
 
 from scrobble_vault.db.last_sync import (
@@ -10,14 +9,22 @@ from scrobble_vault.db.last_sync import (
 from scrobble_vault.db.album import init_albums_table
 from scrobble_vault.db.artist import init_artists_table
 from scrobble_vault.db.track import init_tracks_table
-from scrobble_vault.db.scrobble import init_scrobbles_table, insert_scrobble
-from scrobble_vault.services.last_fm import fetch_last_fm_data
+from scrobble_vault.db.scrobble import init_scrobbles_table, insert_scrobble, unstored_listens
+from scrobble_vault.services.listenbrainz import (
+    LISTENS_PER_PAGE,
+    fetch_listen_page,
+    fetch_recording_metadata,
+    recording_mbid,
+)
 from scrobble_vault.services.sync_new_albums import sync_new_albums
 from scrobble_vault.services.sync_new_artists import sync_new_artists
 from scrobble_vault.services.sync_new_tracks import sync_new_tracks
 
 
 logger = logging.getLogger(__name__)
+
+# A listen uploaded late from an offline device lands behind the checkpoint, so each sync re-reads the week before it
+RECHECK_SECONDS = 7 * 24 * 60 * 60
 
 
 async def init_schema():
@@ -33,46 +40,49 @@ async def init_schema():
     await init_scrobbles_table()
 
 
+async def _store_listens(listens: list[dict]):
+    """Store one page of listens with the artists, albums and tracks they introduce."""
+    # One batched lookup feeds the artist, album and track inserts alike
+    mbids = list(dict.fromkeys(mbid for mbid in map(recording_mbid, listens) if mbid))
+    metadata = await fetch_recording_metadata(mbids)
+
+    # Artists, then albums, then tracks, so each insert finds the foreign keys it links to
+    await sync_new_artists(listens, metadata)
+    await sync_new_albums(listens, metadata)
+    await sync_new_tracks(listens, metadata)
+
+    for listen in listens:
+        await insert_scrobble(listen)
+
+
 async def sync_scrobble_vault():
-    """Fetch new scrobbles from last.fm and update the database."""
+    """Fetch new listens from ListenBrainz and update the database."""
     await init_schema()
 
     logger.info("Starting scrobble sync...")
-    
+
     last_sync_info = await get_last_synced_scrobble()
-    last_synced_scrobble_timestamp = last_sync_info["value"] if last_sync_info else None
+    checkpoint = (last_sync_info["value"] if last_sync_info else None) or 0
+    after = max(checkpoint - RECHECK_SECONDS, 0)
 
-    now = int(time.time())
+    # Each page is stored and checkpointed before the next is fetched, so a failed sync resumes from its last full page.
+    # Listens already stored are dropped before the metadata lookup, so the re-read week costs one query per page.
+    synced = 0
+    while True:
+        page = await fetch_listen_page(after)
+        new_listens = await unstored_listens(page)
+        if new_listens:
+            await _store_listens(new_listens)
+            synced += len(new_listens)
+            logger.info(f"Stored {synced} scrobbles so far")
+        if page:
+            after = max(int(listen['listened_at']) for listen in page)
+            if after > checkpoint:
+                checkpoint = after
+                await update_last_synced_scrobble(checkpoint)
+        if len(page) < LISTENS_PER_PAGE:
+            break
 
-    # If no sync record sync from beginning
-    if last_synced_scrobble_timestamp is None:
-        starting_time = 0  # Unix epoch
-    else:
-        starting_time = last_synced_scrobble_timestamp + 1  # Start from next second
-
-    scrobble_data = await fetch_last_fm_data(starting_time, now)
-    scrobbles = scrobble_data.get('scrobbles', [])
-    
-    if scrobbles:
-        # Fetch and store info for any new unique artists
-        await sync_new_artists(scrobbles)
-
-        # Fetch and store info for any new unique albums
-        await sync_new_albums(scrobbles)
-
-        # Fetch and store info for any new unique tracks
-        await sync_new_tracks(scrobbles)
-
-        # Store each scrobble in the database
-        for scrobble in scrobbles:
-            await insert_scrobble(scrobble)
-        
-        # Update the last synced timestamp to the most recent scrobble
-        latest_scrobble_time = max(int(s['date']['uts']) for s in scrobbles)
-        await update_last_synced_scrobble(latest_scrobble_time)
-        logger.info(f"Sync completed: {len(scrobbles)} scrobbles synced")
-    else:
-        # No new scrobbles, only update `updated_at`
-        await touch_last_sync_row()
-        logger.info("Sync completed: No new scrobbles")
-            
+    # The summary reports updated_at as the last sync, and a run that only finds late listens leaves the checkpoint alone
+    await touch_last_sync_row()
+    logger.info(f"Sync completed: {synced} scrobbles synced" if synced else "Sync completed: No new scrobbles")

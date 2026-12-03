@@ -22,9 +22,8 @@ class Env:
     request with no restart.
     """
     def __init__(self):
-        # Last.fm username and api key are editable, see the properties below.
-        # There is no password or api secret here: those are only needed for
-        # last.fm's authenticated write methods, and this vault only ever reads.
+        # The ListenBrainz username is editable, see the properties below. No token
+        # is kept, listens and metadata are public and this vault only ever reads.
 
         # Sync settings
         self.SCROBBLE_VAULT_PORT = int(os.getenv('SCROBBLE_VAULT_PORT', 8000))
@@ -69,12 +68,8 @@ class Env:
 
     # Editable from the settings page, see settings_spec.json
     @property
-    def LAST_FM_USERNAME(self) -> str | None:
-        return self._get('LAST_FM_USERNAME')
-
-    @property
-    def LAST_FM_API_KEY(self) -> str | None:
-        return self._get('LAST_FM_API_KEY')
+    def LISTENBRAINZ_USERNAME(self) -> str | None:
+        return self._get('LISTENBRAINZ_USERNAME')
 
     @property
     def SYNC_INTERVAL_MINUTES(self) -> int:
@@ -82,7 +77,8 @@ class Env:
 
     @property
     def RATE_LIMIT_MS(self) -> int:
-        return self._int('RATE_LIMIT_MS', 200)
+        # ListenBrainz asks for at most one call a second, so a lower value in .env or the settings file reads as 1000
+        return max(self._int('RATE_LIMIT_MS', 1000), 1000)
 
     @property
     def LLM_ENDPOINTS_ENABLED(self) -> bool:
