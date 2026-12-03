@@ -49,24 +49,12 @@ def _tag_names(tags: Any) -> list[str]:
     return [t["name"] for t in _parse_json_field(tags) if isinstance(t, dict) and "name" in t]
 
 
-def _clean_wiki(text: str | None) -> str | None:
-    """Strip the Last.fm attribution link from wiki text."""
-    if not text:
-        return None
-
-    idx = text.find('<a href="https://www.last.fm')
-    if idx != -1:
-        text = text[:idx]
-    return text.strip() or None
-
-
 def build_artist_text(row: dict) -> str:
     """
     Build embedding text for an artist.
 
-    Always present: artist name.
-    Often present : tags, similar_artists.
-    Sometimes     : bio_summary / bio_content.
+    Always present : artist name.
+    Usually present: tags.
     """
     parts: list[str] = []
     parts.append(f"Artist: {row['name']}")
@@ -75,15 +63,6 @@ def build_artist_text(row: dict) -> str:
     if tags:
         parts.append(f"Genres/tags: {', '.join(tags)}")
 
-    similar = _parse_json_field(row.get("similar_artists"))
-    similar_names = [a["name"] for a in similar if isinstance(a, dict) and "name" in a]
-    if similar_names:
-        parts.append(f"Similar artists: {', '.join(similar_names)}")
-
-    bio = _clean_wiki(row.get("bio_content")) or _clean_wiki(row.get("bio_summary"))
-    if bio:
-        parts.append(f"Bio: {bio}")
-
     return ". ".join(parts)
 
 
@@ -91,9 +70,8 @@ def build_album_text(row: dict) -> str:
     """
     Build embedding text for an album.
 
-    Always present: album name, artist name.
-    Usually present: toptags, track listing.
-    Rarely present : wiki_content / wiki_summary.
+    Always present : album name, artist name.
+    Usually present: toptags.
     """
     parts: list[str] = []
     parts.append(f"Album: {row['name']} by {row['artist_name']}")
@@ -101,15 +79,6 @@ def build_album_text(row: dict) -> str:
     tags = _tag_names(row.get("toptags"))
     if tags:
         parts.append(f"Genres/tags: {', '.join(tags)}")
-
-    tracks = _parse_json_field(row.get("tracks"))
-    track_names = [t["name"] for t in tracks if isinstance(t, dict) and "name" in t]
-    if track_names:
-        parts.append(f"Tracks: {', '.join(track_names)}")
-
-    wiki = _clean_wiki(row.get("wiki_content")) or _clean_wiki(row.get("wiki_summary"))
-    if wiki:
-        parts.append(f"About: {wiki}")
 
     return ". ".join(parts)
 
@@ -120,7 +89,7 @@ def build_track_text(row: dict) -> str:
 
     Always present: track name, artist name.
     Often present : album name.
-    Rarely present: toptags, wiki.
+    Sometimes     : toptags.
 
     Falls back to {track} from {album} by {artist name} cause track metadata is dogshit.
     """
@@ -133,10 +102,6 @@ def build_track_text(row: dict) -> str:
     tags = _tag_names(row.get("toptags"))
     if tags:
         parts.append(f"Genres/tags: {', '.join(tags)}")
-
-    wiki = _clean_wiki(row.get("wiki_content")) or _clean_wiki(row.get("wiki_summary"))
-    if wiki:
-        parts.append(f"About: {wiki}")
 
     return ". ".join(parts)
 

@@ -1,4 +1,4 @@
-SELECT name, listeners, playcount, user_playcount,
+SELECT name, tags,
        1 - (embedding <=> $1) AS similarity
 FROM artists
 WHERE embedding IS NOT NULL
