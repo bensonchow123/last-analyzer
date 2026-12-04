@@ -5,6 +5,7 @@ from scrobble_vault.env import env
 from scrobble_vault.api.auth import require_admin
 from scrobble_vault.api.endpoints.vibed_sql_runner import vibed_sql_runner
 from scrobble_vault.api.endpoints.music_summary import music_summary
+from scrobble_vault.api.endpoints.now_playing import now_playing
 from scrobble_vault.api.endpoints.semantic_search import semantic_search
 from scrobble_vault.api.endpoints.settings import get_settings, patch_settings
 
@@ -24,6 +25,7 @@ def require_llm_endpoints():
         raise HTTPException(status_code=404, detail="Not Found")
 
 api.add_api_route("/music-summary", music_summary, methods=["GET"])
+api.add_api_route("/now-playing", now_playing, methods=["GET"])
 
 # These two only exist for the last LLM service, so they 404 unless one uses this
 # vault. Registered either way and gated per request, so the settings page can

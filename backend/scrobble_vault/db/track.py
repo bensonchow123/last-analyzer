@@ -17,6 +17,20 @@ TRACK_EXISTS_SQL = load_sql("track", "track_exists")
 GET_ARTIST_ID_BY_NAME_NORM_SQL = load_sql("track", "get_artist_id_by_name_norm")
 GET_ALBUM_ID_BY_NAMES_NORM_SQL = load_sql("track", "get_album_id_by_names_norm")
 INSERT_TRACK_SQL = load_sql("track", "insert_track")
+GET_ALBUM_ART_BY_NAMES_NORM_SQL = load_sql("track", "get_album_art_by_names_norm")
+
+ALBUM_ART_KEYS = ("album_image_extralarge", "album_image_large", "album_image_medium", "album_image_small")
+
+
+async def get_album_art(artist_name: str, track_name: str) -> dict:
+    """The stored cover urls for a track, all None when it was never synced."""
+    try:
+        async with core.ro_pool.acquire() as conn:
+            row = await conn.fetchrow(GET_ALBUM_ART_BY_NAMES_NORM_SQL, normalize(artist_name), normalize(track_name))
+    except (OSError, asyncpg.PostgresError):
+        logger.exception(f"Failed to look up album art: {artist_name} - {track_name}")
+        raise
+    return dict(row) if row else dict.fromkeys(ALBUM_ART_KEYS)
 
 
 async def init_tracks_table():

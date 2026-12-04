@@ -42,16 +42,18 @@ def _seconds(value: str | None, default: float) -> float:
         return default
 
 
-async def _call(session: aiohttp.ClientSession, method: str, path: str, **kwargs) -> dict:
+async def _call(session: aiohttp.ClientSession, method: str, path: str, attempts: int = MAX_ATTEMPTS, **kwargs) -> dict:
     """One api call, spaced RATE_LIMIT_MS apart, held until the window resets once X-RateLimit-Remaining
     hits 0, and retried on a 429, a 5xx, a 200 that is not json, a timeout or a dropped connection."""
     global _next_call_at
     problem = ""
-    for _ in range(MAX_ATTEMPTS):
+    for attempt in range(1, attempts + 1):
         async with _rate_limit_lock:
             wait = _next_call_at - time.monotonic()
             if wait > 0:
                 await asyncio.sleep(wait)
+            # Reserved before sending, so a call cancelled mid request still holds its one second slot
+            _next_call_at = time.monotonic() + env.RATE_LIMIT_MS / 1000
 
             try:
                 async with session.request(method, f"{API_URL}{path}", **kwargs) as response:
@@ -76,9 +78,10 @@ async def _call(session: aiohttp.ClientSession, method: str, path: str, **kwargs
             # The proxy sometimes answers with an html page, and the same request can take 1s or over 30s
             # minutes apart, so pause and retry
             _next_call_at = time.monotonic() + max(gap, RETRY_PAUSE_SECONDS)
-            logger.warning(f"ListenBrainz retrying after {problem[:200]}")
+            if attempt < attempts:
+                logger.warning(f"ListenBrainz retrying after {problem[:200]}")
 
-    raise ListenBrainzError(f"ListenBrainz still failing after {MAX_ATTEMPTS} attempts: {problem}")
+    raise ListenBrainzError(f"ListenBrainz gave up after {attempts} attempt{'s' if attempts > 1 else ''}: {problem}")
 
 
 async def fetch_listen_page(after: int) -> list[dict]:
@@ -90,6 +93,32 @@ async def fetch_listen_page(after: int) -> list[dict]:
     async with _session() as session:
         data = await _call(session, "GET", path, params={"min_ts": after, "count": LISTENS_PER_PAGE})
     return data["payload"]["listens"]
+
+
+async def fetch_playing_now() -> dict | None:
+    """The listen playing right now, None when nothing is. One attempt, a page waiting on it cannot sit through retries.
+
+    Docs at https://listenbrainz.readthedocs.io/en/latest/users/api/core.html
+    """
+    path = f"/user/{quote(env.LISTENBRAINZ_USERNAME or '', safe='')}/playing-now"
+    async with _session() as session:
+        data = await _call(session, "GET", path, attempts=1)
+    listens = data["payload"]["listens"]
+    return listens[0] if listens else None
+
+
+async def lookup_recording(artist_name: str, track_name: str, release_name: str | None) -> dict:
+    """ListenBrainz's match for a track by name with its release metadata, {} when nothing matches.
+    Needs LISTENBRAINZ_TOKEN, the endpoint turned token only to keep scrapers off it.
+
+    Docs at https://listenbrainz.readthedocs.io/en/latest/users/api/metadata.html
+    """
+    params = {"artist_name": artist_name, "recording_name": track_name, "metadata": "true", "inc": "release"}
+    if release_name:
+        params["release_name"] = release_name
+    headers = {"Authorization": f"Token {env.LISTENBRAINZ_TOKEN}"}
+    async with _session() as session:
+        return await _call(session, "GET", "/metadata/lookup/", attempts=1, params=params, headers=headers)
 
 
 async def fetch_recording_metadata(recording_mbids: list[str]) -> dict[str, dict]:

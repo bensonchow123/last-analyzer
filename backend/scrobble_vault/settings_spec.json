@@ -7,6 +7,13 @@
     "help": "whose listens to sync. not a login, listens on ListenBrainz are public"
   },
   {
+    "key": "LISTENBRAINZ_TOKEN",
+    "label": "ListenBrainz token",
+    "type": "string",
+    "secret": true,
+    "help": "optional, lets the now playing card find a cover for a track not synced yet. your user token from listenbrainz.org/settings"
+  },
+  {
     "key": "SYNC_INTERVAL_MINUTES",
     "label": "Sync interval (minutes)",
     "type": "int",

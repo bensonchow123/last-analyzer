@@ -22,8 +22,8 @@ class Env:
     request with no restart.
     """
     def __init__(self):
-        # The ListenBrainz username is editable, see the properties below. No token
-        # is kept, listens and metadata are public and this vault only ever reads.
+        # The ListenBrainz username and optional token are editable, see the properties
+        # below. Listens and metadata are public, the token only unlocks the name lookup.
 
         # Sync settings
         self.SCROBBLE_VAULT_PORT = int(os.getenv('SCROBBLE_VAULT_PORT', 8000))
@@ -70,6 +70,10 @@ class Env:
     @property
     def LISTENBRAINZ_USERNAME(self) -> str | None:
         return self._get('LISTENBRAINZ_USERNAME')
+
+    @property
+    def LISTENBRAINZ_TOKEN(self) -> str | None:
+        return self._get('LISTENBRAINZ_TOKEN')
 
     @property
     def SYNC_INTERVAL_MINUTES(self) -> int:
