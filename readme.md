@@ -40,7 +40,7 @@ No files to edit, it starts syncing straight away. For the chat UI, add a model 
 
 ## Settings
 
-Everything you would normally change is on the settings page: your ListenBrainz username, how often it syncs, and which model the chat uses. Changes apply after you click save, what you save there wins over anything in `.env`.
+Everything you would normally change is on the settings page: your ListenBrainz username, how often it syncs, and which model the chat uses. A ListenBrainz token is optional, it only lets the now playing card find covers for tracks not synced yet. Changes apply after you click save, what you save there wins over anything in `.env`.
 
 On one machine you never need a `.env` ignore `.env.example`
 
