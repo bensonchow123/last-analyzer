@@ -10,25 +10,20 @@ Postgres, read only access. 5 tables: artists, albums, tracks, scrobbles, last_s
 ## Tables
 
 ### artists (one row per artist)
-id, name, artist_name_norm, mbid, url,
-image_small, image_medium, image_large, image_extralarge,
-streamable, listeners, playcount, similar_artists (JSONB), tags (JSONB),
-bio_published, bio_summary, bio_content, user_playcount, embedding
+id, name, artist_name_norm, mbid, url, tags (JSONB), embedding
 
 ### albums (one row per album)
 id, name, album_name_norm, mbid, url, release_date,
 artist_id -> artists(id), artist_name, artist_name_norm,
 image_small, image_medium, image_large, image_extralarge,
-listeners, playcount, toptags (JSONB), tracks (JSONB),
-wiki_published, wiki_summary, wiki_content, user_playcount, embedding
+toptags (JSONB), embedding
 
 ### tracks (one row per track)
-id, name, track_name_norm, mbid, url, duration, streamable, streamable_fulltrack,
+id, name, track_name_norm, mbid, url, duration,
 artist_id -> artists(id), artist_name, artist_name_norm, artist_mbid, artist_url,
 album_id -> albums(id), album_title, album_artist, album_mbid, album_url, album_position,
 album_image_small, album_image_medium, album_image_large, album_image_extralarge,
-toptags (JSONB), wiki_published, wiki_summary, wiki_content,
-user_loved, user_playcount, embedding
+toptags (JSONB), embedding
 
 ### scrobbles (one row per listen, the event log)
 id, track_id -> tracks(id), listened_at, artist_name, track_name, album_name
@@ -53,9 +48,13 @@ key, value, updated_at
 - tracks.duration is milliseconds.
 - Match text on the *_name_norm columns. They are unidecode -> strip -> lower,
   so compare against lowercase ascii, e.g. artist_name_norm = 'beyonce'.
-- scrobbles is the source of truth for actual listens. playcount/listeners on
-  artists/albums/tracks are Last.fm's global numbers, user_playcount is Last.fm's
-  count for this user.
+- scrobbles is the source of truth for listens, always count plays from it.
+- tags (artists) and toptags (albums, tracks) are JSONB arrays of {name, count}
+  MusicBrainz tags, most voted first, and often null on tracks. Filter with
+  containment, a.tags @> '[{"name": "progressive rock"}]'. Functions in FROM such
+  as jsonb_array_elements are rejected as unknown tables.
+- release_date is a year as text, mbid columns are MusicBrainz ids and url
+  columns link to musicbrainz.org.
 - Denormalised artist_name/track_name/album_name on scrobbles allow display
   without JOINs, but JOIN through the id columns when you need metadata.
 - You cannot SELECT embedding columns, but you can ORDER BY them for row to row
