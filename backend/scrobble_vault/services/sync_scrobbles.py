@@ -1,4 +1,5 @@
 import logging
+import time
 
 from scrobble_vault.db.last_sync import (
     get_last_synced_scrobble, 
@@ -23,8 +24,12 @@ from scrobble_vault.services.sync_new_tracks import sync_new_tracks
 
 logger = logging.getLogger(__name__)
 
-# A listen uploaded late from an offline device lands behind the checkpoint, so each sync re-reads the week before it
+# A listen uploaded late from an offline device lands behind the checkpoint, so the week before it is re-read once a
+# day and every sync in between asks only for what is past the checkpoint
 RECHECK_SECONDS = 7 * 24 * 60 * 60
+RECHECK_EVERY_SECONDS = 24 * 60 * 60
+
+_last_recheck: float | None = None
 
 
 async def init_schema():
@@ -57,13 +62,15 @@ async def _store_listens(listens: list[dict]):
 
 async def sync_scrobble_vault():
     """Fetch new listens from ListenBrainz and update the database."""
+    global _last_recheck
     await init_schema()
-
-    logger.info("Starting scrobble sync...")
 
     last_sync_info = await get_last_synced_scrobble()
     checkpoint = (last_sync_info["value"] if last_sync_info else None) or 0
-    after = max(checkpoint - RECHECK_SECONDS, 0)
+    recheck = _last_recheck is None or time.monotonic() - _last_recheck >= RECHECK_EVERY_SECONDS
+    after = max(checkpoint - RECHECK_SECONDS, 0) if recheck else checkpoint
+
+    logger.info(f"Starting scrobble sync{', re-reading the last week' if recheck else ''}...")
 
     # Each page is stored and checkpointed before the next is fetched, so a failed sync resumes from its last full page.
     # Listens already stored are dropped before the metadata lookup, so the re-read week costs one query per page.
@@ -85,4 +92,7 @@ async def sync_scrobble_vault():
 
     # The summary reports updated_at as the last sync, and a run that only finds late listens leaves the checkpoint alone
     await touch_last_sync_row()
+    # Set only once the whole re-read succeeded, so a failed one is tried again on the next sync
+    if recheck:
+        _last_recheck = time.monotonic()
     logger.info(f"Sync completed: {synced} scrobbles synced" if synced else "Sync completed: No new scrobbles")
