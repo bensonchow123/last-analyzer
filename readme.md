@@ -16,7 +16,7 @@ Two parts, `scrobble_vault` and `last_llm_service`, with a frontend for both.
 
 ## Scrobble vault
 
-Meant to run 24/7 on a low power machine, syncing your last.fm scrobbles into a local Postgres database. It is a REST API you can run on its own.
+Meant to run 24/7 on a low power machine, syncing your ListenBrainz listens into a local Postgres database. It is a REST API you can run on its own.
 
 Its `/vibed-sql-runner` and `/semantic-search` endpoints exist for `last_llm_service` and start by default. Turn them off on the settings page if you only want the vault, or set `LLM_ENDPOINTS_ENABLED='false'` in `.env` and recreate the containers.
 
@@ -34,13 +34,13 @@ https://github.com/user-attachments/assets/4cb2ab93-7b33-429b-a255-fcd428333ea5
 
 1. Clone the repository and cd into it
 2. `docker compose up -d`
-3. Open `http://localhost:3000`, go to **Settings**, put in your Last.fm username and [API key](https://www.last.fm/api/account/create)
+3. Open `http://localhost:3000`, go to **Settings**, put in your [ListenBrainz](https://listenbrainz.org) username
 
 No files to edit, it starts syncing straight away. For the chat UI, add a model and OpenAI API compatable API key on the Last LLM service card too. The MCP tools work without them.
 
 ## Settings
 
-Everything you would normally change is on the settings page: your Last.fm details, how often it syncs, and which model the chat uses. Changes apply after you click save, what you save there wins over anything in `.env`.
+Everything you would normally change is on the settings page: your ListenBrainz username, how often it syncs, and which model the chat uses. Changes apply after you click save, what you save there wins over anything in `.env`.
 
 On one machine you never need a `.env` ignore `.env.example`
 
