@@ -27,7 +27,7 @@ services:
       target: dev # toolchain stage: has vite, skips the prod build
     # Vite dev server with hot module reload. 5173 (vite's default) instead of
     # the prod port so a prod frontend can coexist on the same machine.
-    command: ["npm", "run", "dev", "--", "--host", "--port", "${FRONTEND_DEV_PORT:-5173}"]
+    command: ["npm", "run", "dev", "--", "--host", "${FRONTEND_BIND_IP:-127.0.0.1}", "--port", "${FRONTEND_DEV_PORT:-5173}"]
     volumes:
       - ./front-end:/app
       - /app/node_modules # keep the image's node_modules over the host's

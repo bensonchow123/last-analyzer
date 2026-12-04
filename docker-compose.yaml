@@ -98,6 +98,8 @@ services:
       - SCROBBLE_VAULT_IPV4=${SCROBBLE_VAULT_IPV4:-127.0.0.1}
       - SCROBBLE_VAULT_PORT=${SCROBBLE_VAULT_PORT:-8000}
       - PORT=${FRONTEND_PORT:-3000}
+      # Host networking skips the port mapping, so this is what keeps the unauthenticated settings page off the LAN
+      - HOST=${FRONTEND_BIND_IP:-127.0.0.1}
       # The chat proxy route reads these at runtime too. Host networking gives
       # LAST_LLM_API_IPV4 the same meaning as SCROBBLE_VAULT_IPV4: the chat api
       # as seen from this machine.
