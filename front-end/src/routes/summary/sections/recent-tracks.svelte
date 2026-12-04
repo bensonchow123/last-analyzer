@@ -1,13 +1,48 @@
 <script lang="ts">
-	import type { RecentTrack } from '$lib/types/summary';
+	import type { NowPlaying, RecentTrack } from '$lib/types/summary';
 
-	let { tracks }: { tracks: RecentTrack[] } = $props();
+	let { tracks, nowPlaying }: { tracks: RecentTrack[]; nowPlaying: NowPlaying | null } = $props();
 </script>
 
 <!-- recent tracks -->
 <!-- this is the most recent 15 tracks overall, not tied to the selected period, so always read off periods[0] -->
 <section class="mt-4">
 	<p class="text-white text-lg">RECENT TRACKS</p>
+
+	<!-- what is playing right now, one column of the same grid so it lines up with the cards below, hidden when nothing is -->
+	{#if nowPlaying}
+		{@const nowImage =
+			nowPlaying.album_image_extralarge ??
+			nowPlaying.album_image_large ??
+			nowPlaying.album_image_medium ??
+			nowPlaying.album_image_small}
+		<div class="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
+			<div class="flex items-center gap-3 bg-[#131311] border border-violet-500 rounded-lg p-3">
+				<span class="relative flex w-4 h-4 shrink-0 items-center justify-center">
+					<span class="absolute w-2 h-2 rounded-full bg-violet-400 animate-ping motion-reduce:animate-none"></span>
+					<span class="w-2 h-2 rounded-full bg-violet-400"></span>
+				</span>
+
+				{#if nowImage}
+					<img
+						src={nowImage} alt={nowPlaying.track_name}
+						referrerpolicy="no-referrer"
+						class="w-10 h-10 rounded-md object-cover shrink-0"
+					/>
+				{:else}
+					<div class="w-10 h-10 rounded-md bg-violet-500/10 shrink-0 flex items-center justify-center text-violet-400 text-sm font-medium">
+						{(nowPlaying.track_name[0] ?? '?').toUpperCase()}
+					</div>
+				{/if}
+
+				<div class="min-w-0 flex-1">
+					<p class="text-sm text-white truncate">{nowPlaying.track_name}</p>
+					<p class="text-xs text-white/40 truncate">{nowPlaying.artist_name}</p>
+					<p class="text-xs text-violet-400 truncate">Listening now</p>
+				</div>
+			</div>
+		</div>
+	{/if}
 
 	{#if tracks.length > 0}
 		<!-- grid-cols-1 on mobile, 3 columns on desktop, same pattern as TOP CHARTS / NEW DISCOVERIES -->

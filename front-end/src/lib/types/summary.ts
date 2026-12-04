@@ -5,6 +5,12 @@ type AlbumImageFields = {
     album_image_small: string | null;
 };
 
+export type NowPlaying = AlbumImageFields & {
+    artist_name: string;
+    track_name: string;
+    album_name: string | null;
+};
+
 export type RecentTrack = AlbumImageFields & {
     listened_at: number;
     artist_name: string;

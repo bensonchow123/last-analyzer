@@ -30,7 +30,7 @@
 	<Header lastSyncedAt={data.summary.last_synced_at} />
 
 	<!-- recent tracks, most recent 15 overall so always read off periods[0] -->
-	<RecentTracks tracks={data.summary.periods[0].stats.recent_tracks} />
+	<RecentTracks tracks={data.summary.periods[0].stats.recent_tracks} nowPlaying={data.nowPlaying} />
 
 	<!-- The white seperator -->
 	<hr class="my-4 border-t border-white/20"/>
